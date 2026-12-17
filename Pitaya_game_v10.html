@@ -1,0 +1,992 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#6B1F45">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Pitaya</title>
+  <style>
+    :root {
+      --pink: #D94C8A;
+      --pink-bright: #EE5D9B;
+      --rose: #F58BB4;
+      --green: #6FAE5E;
+      --plum: #6B1F45;
+      --plum-deep: #4A1230;
+      --cream: #FFF7F9;
+      --ink: #2F2A2D;
+      --muted: #7C5568;
+      --glass: rgba(255, 247, 249, 0.86);
+      --glass-border: rgba(255, 255, 255, 0.72);
+      --shadow-soft: 0 10px 30px rgba(74, 18, 48, 0.16);
+      --shadow-strong: 0 18px 50px rgba(74, 18, 48, 0.28);
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      background: #f5e4eb;
+      color: var(--ink);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      overscroll-behavior: none;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      min-height: 100dvh;
+      background:
+        radial-gradient(circle at 18% 12%, rgba(245, 139, 180, 0.35), transparent 45%),
+        radial-gradient(circle at 85% 88%, rgba(111, 174, 94, 0.18), transparent 45%),
+        #f5e4eb;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    /* App Shell */
+    .app {
+      position: relative;
+      width: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background: linear-gradient(165deg, #fff7f9 0%, #fce5ee 55%, #f7d6e4 100%);
+      overflow-x: hidden;
+    }
+
+    /* Desktop framing so it also looks polished on large screens */
+    @media (min-width: 900px) and (min-height: 620px) {
+      body {
+        padding: 20px;
+      }
+
+      .app {
+        width: min(1160px, 100%);
+        min-height: auto;
+        margin: auto;
+        border-radius: 26px;
+        border: 1px solid rgba(107, 31, 69, 0.14);
+        box-shadow: var(--shadow-strong);
+        overflow: hidden;
+      }
+
+      .app.playing {
+        height: min(720px, calc(100dvh - 40px));
+      }
+    }
+
+    /* Fullscreen lock during mobile gameplay */
+    body.is-playing {
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    .app.playing {
+      height: 100vh;
+      height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* ==================== SELECTION SCREEN ==================== */
+    .selection-screen {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      padding: calc(14px + var(--safe-top)) calc(16px + var(--safe-right)) calc(18px + var(--safe-bottom)) calc(16px + var(--safe-left));
+      gap: 16px;
+      max-width: 1020px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .top-brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .brand {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-weight: 700;
+      font-size: clamp(26px, 5vw, 34px);
+      letter-spacing: -1.6px;
+      color: var(--plum);
+      line-height: 1;
+      display: inline-flex;
+      align-items: baseline;
+    }
+
+    .brand i {
+      font-size: 0.48em;
+      color: var(--pink);
+      font-style: normal;
+      letter-spacing: 0;
+      margin-left: 1px;
+    }
+
+    .location-pill {
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--plum);
+      background: rgba(255, 255, 255, 0.75);
+      border: 1px solid rgba(107, 31, 69, 0.14);
+      padding: 6px 11px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    .hero {
+      text-align: center;
+      padding: 2px 4px;
+    }
+
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      color: var(--pink);
+      margin: 0 0 6px;
+    }
+
+    .hero h1 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: clamp(26px, 6.2vw, 44px);
+      line-height: 1.06;
+      letter-spacing: -0.9px;
+      color: var(--plum);
+      margin: 0 0 8px;
+    }
+
+    .hero p {
+      font-size: clamp(13.5px, 3.4vw, 16px);
+      line-height: 1.45;
+      color: var(--muted);
+      margin: 0 auto;
+      max-width: 560px;
+    }
+
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+      flex: 1;
+      align-items: stretch;
+    }
+
+    .profile-card {
+      background: rgba(255, 255, 255, 0.92);
+      border: 1.5px solid rgba(217, 76, 138, 0.2);
+      border-radius: 22px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-soft);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .profile-card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 14px 36px rgba(107, 31, 69, 0.2);
+      border-color: rgba(217, 76, 138, 0.45);
+    }
+
+    .profile-art {
+      position: relative;
+      background: radial-gradient(circle at 50% 62%, #fff8fa 15%, #f7c5d8 100%);
+      display: grid;
+      place-items: center;
+      height: 158px;
+      overflow: hidden;
+    }
+
+    .profile-card:nth-child(2) .profile-art {
+      background: radial-gradient(circle at 50% 62%, #fbfff9 15%, #cde4c4 100%);
+    }
+
+    .profile-art canvas {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .profile-tag {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--plum);
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(6px);
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(107, 31, 69, 0.1);
+    }
+
+    .profile-body {
+      padding: 16px 18px 18px;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      gap: 10px;
+    }
+
+    .profile-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .profile-body h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: 28px;
+      line-height: 1;
+      color: var(--plum);
+      margin: 0;
+    }
+
+    .profile-role {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--pink);
+      margin: -4px 0 0;
+    }
+
+    .profile-meta {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .profile-meta span {
+      background: #f6e0ea;
+      color: var(--plum);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+    }
+
+    .profile-details {
+      margin: 2px 0 4px;
+      display: grid;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .profile-details dt {
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    .profile-details dd {
+      margin: 2px 0 0;
+      font-size: 13.5px;
+      line-height: 1.38;
+      color: var(--ink);
+    }
+
+    .btn-play {
+      width: 100%;
+      min-height: 50px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--plum) 0%, #8c2758 100%);
+      color: #fff;
+      font: inherit;
+      font-size: 16px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: 0 8px 20px rgba(107, 31, 69, 0.28);
+      transition: transform 0.12s ease, filter 0.15s ease;
+      touch-action: manipulation;
+    }
+
+    .btn-play:active {
+      transform: scale(0.97);
+    }
+
+    .btn-play:hover {
+      filter: brightness(1.08);
+    }
+
+    .selection-footer {
+      text-align: center;
+      display: grid;
+      gap: 6px;
+      padding-top: 2px;
+    }
+
+    .select-tip {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--plum);
+    }
+
+    .disclaimer {
+      margin: 0 auto;
+      max-width: 680px;
+      font-size: 10.5px;
+      line-height: 1.4;
+      color: var(--muted);
+      opacity: 0.88;
+    }
+
+    @media (max-width: 720px) {
+      .profile-grid {
+        grid-template-columns: 1fr;
+        gap: 14px;
+      }
+
+      .profile-art {
+        height: 136px;
+      }
+
+      .profile-body {
+        padding: 14px 15px 15px;
+      }
+
+      .profile-body h2 {
+        font-size: 25px;
+      }
+    }
+
+    /* ==================== FULL-SCREEN GAME STAGE ==================== */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #f5c2d6;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #c {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* ==================== IN-GAME MOBILE HUD ==================== */
+    .hud {
+      position: absolute;
+      top: calc(10px + var(--safe-top));
+      left: calc(10px + var(--safe-left));
+      right: calc(10px + var(--safe-right));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hud-card {
+      flex: 1;
+      min-width: 0;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 8px 12px;
+      box-shadow: 0 6px 20px rgba(74, 18, 48, 0.14);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .hud-name {
+      font-size: 12px;
+      font-weight: 850;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--plum);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .hud-setbacks {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--pink);
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .progress-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .progress-track {
+      position: relative;
+      flex: 1;
+      height: 8px;
+      background: rgba(107, 31, 69, 0.14);
+      border-radius: 999px;
+      overflow: visible;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 4%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--pink) 0%, #ff79b0 100%);
+      box-shadow: 0 0 10px rgba(217, 76, 138, 0.45);
+      transition: width 0.08s linear;
+    }
+
+    .progress-pip {
+      position: absolute;
+      top: 50%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #fff;
+      border: 2px solid #c991ab;
+      transform: translate(-50%, -50%);
+      transition: background 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+    }
+
+    .progress-pip.passed {
+      background: var(--plum);
+      border-color: #fff;
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+
+    .progress-goal {
+      font-size: 10px;
+      font-weight: 850;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--plum);
+      white-space: nowrap;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .icon-btn {
+      width: 42px;
+      height: 42px;
+      border-radius: 14px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--plum);
+      font-size: 17px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(74, 18, 48, 0.14);
+      transition: transform 0.1s ease, background 0.15s ease;
+      padding: 0;
+      touch-action: manipulation;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+      background: rgba(255, 255, 255, 0.96);
+    }
+
+    .hud-stats-row {
+      display: flex;
+      justify-content: center;
+    }
+
+    .game-stats {
+      white-space: nowrap;
+      text-align: center;
+      font-size: clamp(11px, 3vw, 13.5px);
+      line-height: 1.1;
+      font-weight: 800;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(255, 247, 249, 0.9);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(217, 76, 138, 0.34);
+      color: var(--plum);
+      box-shadow: 0 4px 14px rgba(74, 18, 48, 0.14);
+      font-variant-numeric: tabular-nums;
+    }
+
+    @keyframes stats-attention {
+
+      0%,
+      100% {
+        background: rgba(255, 247, 249, 0.9);
+        transform: scale(1);
+        box-shadow: 0 4px 14px rgba(74, 18, 48, 0.14);
+        color: var(--plum);
+      }
+
+      40% {
+        background: var(--plum);
+        color: #fff;
+        transform: scale(1.08);
+        box-shadow: 0 0 0 6px rgba(217, 76, 138, 0.35);
+      }
+    }
+
+    #stats.attention {
+      animation: stats-attention 1.05s ease-in-out 1 both;
+    }
+
+    /* Dynamic toast banner (Setback / Fall) */
+    .game-toast {
+      position: absolute;
+      top: calc(108px + var(--safe-top));
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      opacity: 0;
+      pointer-events: none;
+      z-index: 11;
+      background: rgba(107, 31, 69, 0.92);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0.02em;
+      padding: 8px 16px;
+      border-radius: 999px;
+      box-shadow: 0 8px 24px rgba(74, 18, 48, 0.3);
+      white-space: nowrap;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    .game-toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ==================== ERGONOMIC THUMB CONTROLS ==================== */
+    .touch-controls {
+      position: absolute;
+      left: calc(16px + var(--safe-left));
+      right: calc(16px + var(--safe-right));
+      bottom: calc(18px + var(--safe-bottom));
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .tap-hint {
+      background: rgba(74, 18, 48, 0.62);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      color: #fff7f9;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 13px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      transition: opacity 0.35s ease;
+    }
+
+    .tap-hint.faded {
+      opacity: 0;
+    }
+
+    .jump-fab {
+      pointer-events: auto;
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      background: radial-gradient(circle at 30% 25%, var(--pink-bright), var(--plum) 85%);
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow:
+        0 10px 28px rgba(74, 18, 48, 0.42),
+        inset 0 2px 6px rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+      touch-action: manipulation;
+      font-family: inherit;
+    }
+
+    .jump-fab .arrow {
+      font-size: 24px;
+      line-height: 1;
+      font-weight: 900;
+    }
+
+    .jump-fab .label {
+      font-size: 11px;
+      font-weight: 850;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .jump-fab:active,
+    .jump-fab.pressed {
+      transform: scale(0.91);
+      box-shadow: 0 4px 14px rgba(74, 18, 48, 0.35);
+    }
+
+    @media (min-width: 900px) {
+      .jump-fab {
+        width: 76px;
+        height: 76px;
+      }
+    }
+
+    @media (max-height: 460px) and (orientation: landscape) {
+      .hud {
+        top: calc(6px + var(--safe-top));
+        gap: 5px;
+      }
+
+      .hud-card {
+        padding: 6px 10px;
+      }
+
+      .icon-btn {
+        width: 38px;
+        height: 38px;
+      }
+
+      .jump-fab {
+        width: 72px;
+        height: 72px;
+      }
+
+      .touch-controls {
+        bottom: calc(10px + var(--safe-bottom));
+      }
+    }
+
+    /* ==================== OVERLAY MODALS ==================== */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      padding: calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(16px + var(--safe-left));
+      background: rgba(45, 13, 33, 0.58);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 30;
+    }
+
+    @keyframes modal-in {
+      from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.96);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    .panel {
+      width: min(500px, 100%);
+      max-height: 100%;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: rgba(255, 249, 251, 0.97);
+      border: 1.5px solid rgba(255, 255, 255, 0.9);
+      border-radius: 24px;
+      padding: clamp(20px, 5vw, 32px);
+      box-shadow: var(--shadow-strong);
+      animation: modal-in 0.24s cubic-bezier(0.2, 0.85, 0.3, 1) both;
+    }
+
+    .panel .eyebrow {
+      font-size: 11px;
+      margin-bottom: 8px;
+    }
+
+    .panel h2 {
+      font-family: Georgia, 'Times New Roman', serif;
+      font-size: clamp(24px, 6vw, 34px);
+      line-height: 1.1;
+      letter-spacing: -0.6px;
+      color: var(--plum);
+      margin: 0 0 12px;
+    }
+
+    .panel p {
+      font-size: clamp(14.5px, 3.8vw, 16.5px);
+      line-height: 1.52;
+      color: var(--ink);
+      margin: 0 0 12px;
+    }
+
+    .panel .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 18px;
+    }
+
+    .panel button {
+      flex: 1 1 140px;
+      min-height: 48px;
+      border-radius: 14px;
+      border: 0;
+      background: linear-gradient(135deg, var(--plum) 0%, #8c2758 100%);
+      color: #fff;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      padding: 12px 18px;
+      box-shadow: 0 6px 18px rgba(107, 31, 69, 0.24);
+      touch-action: manipulation;
+    }
+
+    .panel button.secondary {
+      background: transparent;
+      color: var(--plum);
+      border: 1.5px solid #cf9ab2;
+      box-shadow: none;
+    }
+
+    .panel button:active {
+      transform: scale(0.97);
+    }
+
+    .panel button:focus-visible,
+    .icon-btn:focus-visible,
+    .jump-fab:focus-visible,
+    .btn-play:focus-visible {
+      outline: 3px solid var(--green);
+      outline-offset: 2px;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      #stats.attention,
+      .panel {
+        animation: none;
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <main class="app" id="app">
+    <!-- CHARACTER SELECTION -->
+    <section id="selection" class="selection-screen" aria-labelledby="select-title">
+      <div class="top-brand">
+        <div class="brand">pitaya<i>✿</i>.</div>
+        <div class="location-pill">São Paulo · Brazil</div>
+      </div>
+
+      <div class="hero">
+        <div class="eyebrow">The interview that keeps moving</div>
+        <h1 id="select-title">Choose your character</h1>
+        <p>Two experienced professionals. Both ready for their next opportunity. Who will you guide to the interview?
+        </p>
+      </div>
+
+      <div class="profile-grid">
+        <article class="profile-card">
+          <div class="profile-art">
+            <span class="profile-tag">Finance &amp; administration</span>
+            <canvas id="portrait-lia" width="420" height="180"
+              aria-label="Portrait of Lia, with gray curls and a pitaya blossom"></canvas>
+          </div>
+          <div class="profile-body">
+            <div class="profile-head">
+              <h2>Lia</h2>
+              <div class="profile-meta">
+                <span>Age 57</span>
+                <span>Perus, SP</span>
+              </div>
+            </div>
+            <p class="profile-role">Experienced financial assistant</p>
+            <dl class="profile-details">
+              <div>
+                <dt>Work experience</dt>
+                <dd>15 years in finance and office administration</dd>
+              </div>
+              <div>
+                <dt>Professional skills</dt>
+                <dd>Financial records, spreadsheets, customer service</dd>
+              </div>
+              <div>
+                <dt>Intelligence &amp; strengths</dt>
+                <dd>Numerical reasoning, attention to detail, adaptability</dd>
+              </div>
+            </dl>
+            <button id="choose-lia" class="btn-play" type="button">Play as Lia →</button>
+          </div>
+        </article>
+
+        <article class="profile-card">
+          <div class="profile-art">
+            <span class="profile-tag">Logistics &amp; operations</span>
+            <canvas id="portrait-jose" width="420" height="180"
+              aria-label="Portrait of José, with gray hair, glasses and a green shirt"></canvas>
+          </div>
+          <div class="profile-body">
+            <div class="profile-head">
+              <h2>José</h2>
+              <div class="profile-meta">
+                <span>Age 61</span>
+                <span>Perus, SP</span>
+              </div>
+            </div>
+            <p class="profile-role">Experienced logistics professional</p>
+            <dl class="profile-details">
+              <div>
+                <dt>Work experience</dt>
+                <dd>22 years in logistics and operations</dd>
+              </div>
+              <div>
+                <dt>Professional skills</dt>
+                <dd>Inventory management, order coordination, team leadership</dd>
+              </div>
+              <div>
+                <dt>Intelligence &amp; strengths</dt>
+                <dd>Logical reasoning, problem-solving, organization</dd>
+              </div>
+            </dl>
+            <button id="choose-jose" class="btn-play" type="button">Play as José →</button>
+          </div>
+        </article>
+      </div>
+
+      <footer class="selection-footer">
+        <p class="select-tip">Objective: reach the interview. Tap anywhere, press Jump, or use Space / ↑.</p>
+        <p class="disclaimer">AI-generated dramatization, not a measurement of hiring outcomes. Lia and José are
+          original characters; their profiles are created for this story; the examples illustrate possible barriers. No
+          real resident's image or voice is used.</p>
+      </footer>
+    </section>
+
+    <!-- FULL-SCREEN MOBILE GAME STAGE -->
+    <section class="stage" id="game-stage" hidden>
+      <canvas id="c"
+        aria-label="Interactive journey toward an interview. Tap anywhere or press Space to jump."></canvas>
+
+      <!-- Floating Glassmorphic HUD -->
+      <div class="hud" aria-label="Game status">
+        <div class="hud-top">
+          <div class="hud-card">
+            <div class="hud-row">
+              <span class="hud-name" id="hud-name">Lia’s Job Search</span>
+              <span class="hud-setbacks" id="hud-setbacks">Setbacks: 0</span>
+            </div>
+            <div class="progress-wrap">
+              <div class="progress-track" aria-hidden="true">
+                <div class="progress-fill" id="progress-fill"></div>
+                <span class="progress-pip" id="pip-0" style="left: 27%;"></span>
+                <span class="progress-pip" id="pip-1" style="left: 53%;"></span>
+                <span class="progress-pip" id="pip-2" style="left: 78%;"></span>
+              </div>
+              <span class="progress-goal">Interview</span>
+            </div>
+          </div>
+
+          <div class="hud-actions">
+            <button id="sound-toggle" class="icon-btn" type="button" aria-label="Toggle sound" title="Sound">🔊</button>
+            <button id="pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause">⏸</button>
+            <button id="reset" class="icon-btn" type="button" aria-label="Restart game" title="Restart">↺</button>
+          </div>
+        </div>
+
+        <div class="hud-stats-row">
+          <div id="stats" class="game-stats" role="status" aria-live="polite">0 applications · 0 interviews</div>
+        </div>
+      </div>
+
+      <!-- Floating feedback toast -->
+      <div id="game-toast" class="game-toast" aria-live="polite"></div>
+
+      <!-- Ergonomic Thumb Controls -->
+      <div class="touch-controls" id="touch-controls">
+        <div class="tap-hint" id="tap-hint">Tap anywhere to jump</div>
+        <button id="jump" class="jump-fab" type="button" aria-label="Jump">
+          <span class="arrow">↑</span>
+          <span class="label">Jump</span>
+        </button>
+      </div>
+
+      <!-- Chapter / Pause / Ending Overlay -->
+      <div id="overlay" class="overlay" hidden>
+        <div id="panel" class="panel"></div>
+      </div>
+    </section>
+  </main>
+
+  <script src="game.js" defer></script>
+</body>
+
+</html>
