@@ -118,7 +118,7 @@ let audioCtx = null;
 let soundEnabled = true;
 
 const BGM_START_TIME = 60;
-const BGM_TARGET_VOLUME = 0.14;
+const BGM_TARGET_VOLUME = 0.06;
 const bgm = new Audio('Gold_on_the_Pavement.mp3');
 bgm.preload = 'auto';
 bgm.volume = 0;
