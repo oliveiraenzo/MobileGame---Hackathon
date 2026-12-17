@@ -113,9 +113,78 @@ let particles = [];
 let petals = [];
 let clouds = [];
 
-// Web Audio synthesizer (subtle, zero external files)
+// Web Audio synthesizer + subtle background music (starts at 1:00)
 let audioCtx = null;
 let soundEnabled = true;
+
+const BGM_START_TIME = 60;
+const BGM_TARGET_VOLUME = 0.14;
+const bgm = new Audio('Gold_on_the_Pavement.mp3');
+bgm.preload = 'auto';
+bgm.volume = 0;
+let bgmFadeRaf = 0;
+
+function seekBgmToStart() {
+  const applySeek = () => {
+    try {
+      if (!Number.isNaN(bgm.duration) && bgm.duration > BGM_START_TIME) {
+        bgm.currentTime = BGM_START_TIME;
+      } else {
+        bgm.currentTime = BGM_START_TIME;
+      }
+    } catch (_) {}
+  };
+  if (bgm.readyState >= 1) {
+    applySeek();
+  } else {
+    bgm.addEventListener('loadedmetadata', applySeek, { once: true });
+  }
+}
+
+function fadeBgmTo(targetVol, durationMs = 1400) {
+  if (bgmFadeRaf) cancelAnimationFrame(bgmFadeRaf);
+  const startVol = bgm.volume;
+  const startTime = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - startTime) / durationMs);
+    bgm.volume = Math.max(0, Math.min(1, startVol + (targetVol - startVol) * t));
+    if (t < 1) bgmFadeRaf = requestAnimationFrame(step);
+  };
+  bgmFadeRaf = requestAnimationFrame(step);
+}
+
+function startBgm(resetToMinuteOne = false) {
+  bgm.muted = !soundEnabled;
+  if (resetToMinuteOne || bgm.currentTime < BGM_START_TIME) {
+    seekBgmToStart();
+  }
+  if (!soundEnabled) return;
+  bgm.volume = 0;
+  const playPromise = bgm.play();
+  if (playPromise && typeof playPromise.then === 'function') {
+    playPromise.then(() => fadeBgmTo(BGM_TARGET_VOLUME, 1400)).catch(() => {});
+  } else {
+    fadeBgmTo(BGM_TARGET_VOLUME, 1400);
+  }
+}
+
+function pauseBgm() {
+  if (bgmFadeRaf) cancelAnimationFrame(bgmFadeRaf);
+  bgm.pause();
+}
+
+function stopBgm() {
+  pauseBgm();
+  bgm.volume = 0;
+  seekBgmToStart();
+}
+
+bgm.addEventListener('ended', () => {
+  seekBgmToStart();
+  if (soundEnabled && mode !== 'intro' && mode !== 'paused') {
+    bgm.play().catch(() => {});
+  }
+});
 
 const $ = (id) => document.getElementById(id);
 
@@ -549,6 +618,7 @@ function show(html, buttons) {
 
 function intro() {
   mode = 'intro';
+  stopBgm();
   document.body.classList.remove('is-playing');
   app.classList.remove('playing');
   stats.classList.remove('attention');
@@ -563,6 +633,7 @@ function intro() {
 function start(id) {
   selected = id;
   ensureAudio();
+  startBgm(true);
   resetState();
   document.body.classList.add('is-playing');
   app.classList.add('playing');
@@ -646,12 +717,14 @@ function pause() {
   if (mode === 'run' || mode === 'entry' || mode === 'finale') {
     const resumeMode = mode;
     mode = 'paused';
+    pauseBgm();
     show('<div class="eyebrow">Take your time</div><h2>Journey paused.</h2><p>Continue when you’re ready, or choose another character.</p>', [
       [
         'Continue',
         () => {
           mode = resumeMode;
           overlay.hidden = true;
+          startBgm(false);
         },
       ],
       ['Choose character', intro, true],
@@ -1788,7 +1861,16 @@ soundBtn.onclick = () => {
   soundEnabled = !soundEnabled;
   soundBtn.textContent = soundEnabled ? '🔊' : '🔇';
   soundBtn.setAttribute('aria-label', soundEnabled ? 'Mute sound' : 'Unmute sound');
-  if (soundEnabled) ensureAudio();
+  bgm.muted = !soundEnabled;
+  if (soundEnabled) {
+    ensureAudio();
+    if (mode !== 'intro' && mode !== 'paused') {
+      if (bgm.paused) startBgm(false);
+      else fadeBgmTo(BGM_TARGET_VOLUME, 400);
+    }
+  } else {
+    pauseBgm();
+  }
 };
 $('pause').onclick = pause;
 $('reset').onclick = intro;
